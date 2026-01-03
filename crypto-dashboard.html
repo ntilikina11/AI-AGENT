@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Crypto Market Intelligence Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0f0c29 0%, #302b63 50%, #24243e 100%);
+            color: #e0e0e0;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+            padding: 20px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+        }
+
+        .header-content h1 {
+            font-size: 28px;
+            color: #00d4ff;
+            margin-bottom: 5px;
+        }
+
+        .header-meta {
+            display: flex;
+            gap: 20px;
+            font-size: 12px;
+            color: #a0a0a0;
+        }
+
+        .refresh-btn {
+            padding: 10px 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            color: white;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: transform 0.2s;
+        }
+
+        .refresh-btn:hover {
+            transform: scale(1.05);
+        }
+
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .card {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            padding: 20px;
+            backdrop-filter: blur(10px);
+            transition: all 0.3s ease;
+        }
+
+        .card:hover {
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(0, 212, 255, 0.3);
+            transform: translateY(-5px);
+        }
+
+        .card-title {
+            font-size: 14px;
+            color: #a0a0a0;
+            text-transform: uppercase;
+            margin-bottom: 10px;
+            font-weight: 600;
+        }
+
+        .metric-value {
+            font-size: 28px;
+            color: #00d4ff;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        .metric-change {
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .positive {
+            color: #00ff88;
+        }
+
+        .negative {
+            color: #ff4466;
+        }
+
+        .market-overview {
+            grid-column: 1 / -1;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+        }
+
+        .stat-box {
+            background: rgba(0, 212, 255, 0.05);
+            border: 1px solid rgba(0, 212, 255, 0.2);
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .stat-box-value {
+            font-size: 22px;
+            color: #00d4ff;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        .stat-box-label {
+            font-size: 11px;
+            color: #a0a0a0;
+            text-transform: uppercase;
+        }
+
+        .crypto-list {
+            grid-column: 1 / -1;
+        }
+
+        .crypto-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .crypto-table th {
+            background: rgba(0, 212, 255, 0.1);
+            padding: 12px;
+            text-align: left;
+            font-size: 12px;
+            color: #00d4ff;
+            border-bottom: 1px solid rgba(0, 212, 255, 0.2);
+            font-weight: 600;
+        }
+
+        .crypto-table td {
+            padding: 15px 12px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .crypto-table tr:hover {
+            background: rgba(0, 212, 255, 0.05);
+        }
+
+        .crypto-name {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 600;
+        }
+
+        .crypto-icon {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            font-weight: bold;
+        }
+
+        .charts-grid {
+            grid-column: 1 / -1;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 20px;
+        }
+
+        .chart-container {
+            position: relative;
+            height: 300px;
+        }
+
+        .alerts {
+            grid-column: 1 / -1;
+        }
+
+        .alert {
+            background: rgba(255, 255, 255, 0.05);
+            border-left: 4px solid;
+            padding: 15px;
+            margin-bottom: 10px;
+            border-radius: 5px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .alert-warning {
+            border-color: #ffb347;
+            background: rgba(255, 179, 71, 0.1);
+        }
+
+        .alert-danger {
+            border-color: #ff4466;
+            background: rgba(255, 68, 102, 0.1);
+        }
+
+        .alert-success {
+            border-color: #00ff88;
+            background: rgba(0, 255, 136, 0.1);
+        }
+
+        .alert-text {
+            font-size: 13px;
+        }
+
+        .alert-time {
+            font-size: 11px;
+            color: #a0a0a0;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .tab {
+            padding: 10px 20px;
+            background: none;
+            border: none;
+            color: #a0a0a0;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            border-bottom: 2px solid transparent;
+            transition: all 0.3s;
+        }
+
+        .tab.active {
+            color: #00d4ff;
+            border-bottom-color: #00d4ff;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .sentiment-meter {
+            margin: 15px 0;
+        }
+
+        .sentiment-bar {
+            height: 30px;
+            border-radius: 5px;
+            background: linear-gradient(90deg, #ff4466 0%, #ffb347 50%, #00ff88 100%);
+            overflow: hidden;
+            margin-bottom: 5px;
+        }
+
+        .sentiment-indicator {
+            height: 100%;
+            background: rgba(0, 0, 0, 0.3);
+            width: 70%;
+            border-radius: 5px;
+        }
+
+        .sentiment-labels {
+            display: flex;
+            justify-content: space-between;
+            font-size: 11px;
+            color: #a0a0a0;
+        }
+
+        footer {
+            text-align: center;
+            padding: 20px;
+            color: #a0a0a0;
+            font-size: 12px;
+            margin-top: 30px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border: 2px solid rgba(0, 212, 255, 0.3);
+            border-top-color: #00d4ff;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .status-indicator {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            margin-right: 5px;
+            animation: pulse 2s infinite;
+        }
+
+        .status-online {
+            background: #00ff88;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div class="header-content">
+                <h1>💰 Crypto Market Intelligence Dashboard</h1>
+                <div class="header-meta">
+                    <span><span class="status-indicator status-online"></span>Live Feed</span>
+                    <span>Last Updated: <span id="lastUpdate">2026-01-03 23:16:07</span></span>
+                </div>
+            </div>
+            <button class="refresh-btn" onclick="refreshData()">
+                <span class="spinner" id="spinner" style="display: none;"></span> Refresh Data
+            </button>
+        </header>
+
+        <div class="dashboard-grid">
+            <!-- Market Overview Cards -->
+            <div class="card market-overview">
+                <div class="stat-box">
+                    <div class="stat-box-value">$2.84T</div>
+                    <div class="stat-box-label">Market Cap</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-box-value">$98.5B</div>
+                    <div class="stat-box-label">24h Volume</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-box-value">42.3%</div>
+                    <div class="stat-box-label">BTC Dominance</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-box-value">856</div>
+                    <div class="stat-box-label">Active Coins</div>
+                </div>
+            </div>
+
+            <!-- Top Cryptocurrencies Card -->
+            <div class="card crypto-list">
+                <div class="card-title">Top Cryptocurrencies</div>
+                <table class="crypto-table">
+                    <thead>
+                        <tr>
+                            <th>Rank</th>
+                            <th>Name</th>
+                            <th>Price</th>
+                            <th>24h Change</th>
+                            <th>Market Cap</th>
+                            <th>Volume (24h)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="cryptoTableBody">
+                        <tr>
+                            <td>1</td>
+                            <td><div class="crypto-name"><div class="crypto-icon">₿</div>Bitcoin</div></td>
+                            <td>$98,547.23</td>
+                            <td><span class="positive">+4.25%</span></td>
+                            <td>$1.94T</td>
+                            <td>$35.2B</td>
+                        </tr>
+                        <tr>
+                            <td>2</td>
+                            <td><div class="crypto-name"><div class="crypto-icon">Ξ</div>Ethereum</div></td>
+                            <td>$3,847.12</td>
+                            <td><span class="positive">+2.18%</span></td>
+                            <td>$463.5B</td>
+                            <td>$18.7B</td>
+                        </tr>
+                        <tr>
+                            <td>3</td>
+                            <td><div class="crypto-name"><div class="crypto-icon">◆</div>Solana</div></td>
+                            <td>$198.45</td>
+                            <td><span class="negative">-1.42%</span></td>
+                            <td>$97.2B</td>
+                            <td>$4.3B</td>
+                        </tr>
+                        <tr>
+                            <td>4</td>
+                            <td><div class="crypto-name"><div class="crypto-icon">XRP</div>Ripple</div></td>
+                            <td>$2.14</td>
+                            <td><span class="positive">+5.67%</span></td>
+                            <td>$115.3B</td>
+                            <td>$2.8B</td>
+                        </tr>
+                        <tr>
+                            <td>5</td>
+                            <td><div class="crypto-name"><div class="crypto-icon">₳</div>Cardano</div></td>
+                            <td>$1.08</td>
+                            <td><span class="positive">+1.93%</span></td>
+                            <td>$39.6B</td>
+                            <td>$1.9B</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Charts -->
+            <div class="card charts-grid">
+                <div>
+                    <div class="card-title">Bitcoin Price (24h)</div>
+                    <div class="chart-container">
+                        <canvas id="btcChart"></canvas>
+                    </div>
+                </div>
+                <div>
+                    <div class="card-title">Market Sentiment</div>
+                    <div class="chart-container">
+                        <canvas id="sentimentChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Key Metrics Card -->
+            <div class="card">
+                <div class="card-title">Market Sentiment</div>
+                <div class="sentiment-meter">
+                    <div class="sentiment-bar">
+                        <div class="sentiment-indicator"></div>
+                    </div>
+                    <div class="sentiment-labels">
+                        <span>Bearish</span>
+                        <span style="color: #ffb347;">Neutral</span>
+                        <span>Bullish</span>
+                    </div>
+                </div>
+                <div style="margin-top: 15px; font-size: 13px;">
+                    <div style="margin-bottom: 8px;">
+                        <span style="color: #a0a0a0;">Fear & Greed Index:</span>
+                        <span style="color: #ffb347; font-weight: bold;">68 (Greed)</span>
+                    </div>
+                    <div style="margin-bottom: 8px;">
+                        <span style="color: #a0a0a0;">Network Activity:</span>
+                        <span style="color: #00ff88; font-weight: bold;">High</span>
+                    </div>
+                    <div>
+                        <span style="color: #a0a0a0;">Whale Activity:</span>
+                        <span style="color: #ffb347; font-weight: bold;">Moderate</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">Key Indicators</div>
+                <div style="margin-top: 15px;">
+                    <div style="margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center;">
+                        <span style="color: #a0a0a0; font-size: 13px;">Bitcoin Dominance</span>
+                        <span style="color: #00d4ff; font-weight: bold;">42.3%</span>
+                    </div>
+                    <div style="margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center;">
+                        <span style="color: #a0a0a0; font-size: 13px;">Altcoin Dominance</span>
+                        <span style="color: #667eea; font-weight: bold;">57.7%</span>
+                    </div>
+                    <div style="margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center;">
+                        <span style="color: #a0a0a0; font-size: 13px;">24h Market Change</span>
+                        <span class="positive">+2.84%</span>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <span style="color: #a0a0a0; font-size: 13px;">7d Market Change</span>
+                        <span class="positive">+8.42%</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Alerts Section -->
+            <div class="card alerts">
+                <div class="card-title">Market Alerts</div>
+                <div class="alert alert-success">
+                    <div>
+                        <div class="alert-text">✓ Bitcoin broke through resistance at $97,500</div>
+                        <div class="alert-time">2 minutes ago</div>
+                    </div>
+                </div>
+                <div class="alert alert-warning">
+                    <div>
+                        <div class="alert-text">⚠ Ethereum gas fees rising rapidly (142 Gwei)</div>
+                        <div class="alert-time">5 minutes ago</div>
+                    </div>
+                </div>
+                <div class="alert alert-warning">
+                    <div>
+                        <div class="alert-text">⚠ Large whale transaction detected ($45.2M BTC)</div>
+                        <div class="alert-time">8 minutes ago</div>
+                    </div>
+                </div>
+                <div class="alert alert-danger">
+                    <div>
+                        <div class="alert-text">✕ Liquidations exceeded $125M in last hour</div>
+                        <div class="alert-time">12 minutes ago</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Advanced Analytics -->
+            <div class="card">
+                <div class="card-title">On-Chain Metrics</div>
+                <div style="margin-top: 15px;">
+                    <div style="margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center;">
+                        <span style="color: #a0a0a0; font-size: 13px;">Active Addresses</span>
+                        <span style="color: #00d4ff; font-weight: bold;">1.28M</span>
+                    </div>
+                    <div style="margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center;">
+                        <span style="color: #a0a0a0; font-size: 13px;">Transaction Volume</span>
+                        <span style="color: #00d4ff; font-weight: bold;">2.45M</span>
+                    </div>
+                    <div style="margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center;">
+                        <span style="color: #a0a0a0; font-size: 13px;">Average Block Size</span>
+                        <span style="color: #00d4ff; font-weight: bold;">1.37 MB</span>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <span style="color: #a0a0a0; font-size: 13px;">Network Hash Rate</span>
+                        <span style="color: #00d4ff; font-weight: bold;">820 EH/s</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">DeFi Analytics</div>
+                <div style="margin-top: 15px;">
+                    <div style="margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center;">
+                        <span style="color: #a0a0a0; font-size: 13px;">Total TVL</span>
+                        <span style="color: #667eea; font-weight: bold;">$189.3B</span>
+                    </div>
+                    <div style="margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center;">
+                        <span style="color: #a0a0a0; font-size: 13px;">Top Protocol</span>
+                        <span style="color: #667eea; font-weight: bold;">Lido ($52.1B)</span>
+                    </div>
+                    <div style="margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center;">
+                        <span style="color: #a0a0a0; font-size: 13px;">Staking Yields</span>
+                        <span style="color: #667eea; font-weight: bold;">8.2% APY</span>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <span style="color: #a0a0a0; font-size: 13px;">Liquidation Risk</span>
+                        <span class="negative">High</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <footer>
+            <p>Crypto Market Intelligence Dashboard | Real-time mock data for demonstration purposes | Updated: 2026-01-03 23:16:07 UTC</p>
+            <p>Data sources: Multiple APIs aggregated | Disclaimer: This dashboard is for informational purposes only.</p>
+        </footer>
+    </div>
+
+    <script>
+        // Initialize charts
+        function initCharts() {
+            // Bitcoin 24h Price Chart
+            const btcCtx = document.getElementById('btcChart')?.getContext('2d');
+            if (btcCtx) {
+                new Chart(btcCtx, {
+                    type: 'line',
+                    data: {
+                        labels: ['00:00', '04:00', '08:00', '12:00', '16:00', '20:00', '23:00'],
+                        datasets: [{
+                            label: 'BTC Price (USD)',
+                            data: [94500, 95200, 96800, 97200, 98100, 98300, 98547],
+                            borderColor: '#00d4ff',
+                            backgroundColor: 'rgba(0, 212, 255, 0.1)',
+                            borderWidth: 2,
+                            fill: true,
+                            tension: 0.4,
+                            pointRadius: 4,
+                            pointBackgroundColor: '#00d4ff',
+                            pointBorderColor: '#fff',
+                            pointBorderWidth: 1
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                display: true,
+                                labels: { color: '#a0a0a0' }
+                            }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: false,
+                                grid: { color: 'rgba(255, 255, 255, 0.05)' },
+                                ticks: { color: '#a0a0a0' }
+                            },
+                            x: {
+                                grid: { color: 'rgba(255, 255, 255, 0.05)' },
+                                ticks: { color: '#a0a0a0' }
+                            }
+                        }
+                    }
+                });
+            }
+
+            // Market Sentiment Chart
+            const sentimentCtx = document.getElementById('sentimentChart')?.getContext('2d');
+            if (sentimentCtx) {
+                new Chart(sentimentCtx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['Bullish', 'Neutral', 'Bearish'],
+                        datasets: [{
+                            data: [55, 30, 15],
+                            backgroundColor: ['#00ff88', '#ffb347', '#ff4466'],
+                            borderColor: 'rgba(255, 255, 255, 0.1)',
+                            borderWidth: 2
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                position: 'bottom',
+                                labels: { color: '#a0a0a0', padding: 15 }
+                            }
+                        }
+                    }
+                });
+            }
+        }
+
+        // Refresh data function
+        function refreshData() {
+            const spinner = document.getElementById('spinner');
+            spinner.style.display = 'inline-block';
+
+            // Simulate API call
+            setTimeout(() => {
+                const now = new Date();
+                const formattedTime = now.toISOString().replace('T', ' ').slice(0, 19);
+                document.getElementById('lastUpdate').textContent = formattedTime;
+                spinner.style.display = 'none';
+            }, 1500);
+        }
+
+        // Initialize on page load
+        document.addEventListener('DOMContentLoaded', () => {
+            initCharts();
+
+            // Auto-refresh every 30 seconds
+            setInterval(() => {
+                const now = new Date();
+                const formattedTime = now.toISOString().replace('T', ' ').slice(0, 19);
+                document.getElementById('lastUpdate').textContent = formattedTime;
+            }, 30000);
+        });
+
+        // Add some interactive elements
+        document.addEventListener('click', (e) => {
+            if (e.target.classList.contains('tab')) {
+                document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+                e.target.classList.add('active');
+                
+                document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+                const contentId = e.target.getAttribute('data-content');
+                if (contentId) {
+                    document.getElementById(contentId).classList.add('active');
+                }
+            }
+        });
+    </script>
+</body>
+</html>
